@@ -1,0 +1,123 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Transform: AWS::Serverless-2016-10-31
+Description: Teen Bible Quiz buzzer backend (WebSocket API + Lambda + DynamoDB)
+
+Parameters:
+  StageName:
+    Type: String
+    Default: prod
+  QuestionSeconds:
+    Type: Number
+    Default: 20
+
+Resources:
+  RoomsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - { AttributeName: roomId, AttributeType: S }
+      KeySchema:
+        - { AttributeName: roomId, KeyType: HASH }
+      TimeToLiveSpecification: { AttributeName: ttl, Enabled: true }
+
+  ConnectionsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - { AttributeName: connectionId, AttributeType: S }
+        - { AttributeName: roomId, AttributeType: S }
+      KeySchema:
+        - { AttributeName: connectionId, KeyType: HASH }
+      GlobalSecondaryIndexes:
+        - IndexName: byRoom
+          KeySchema:
+            - { AttributeName: roomId, KeyType: HASH }
+          Projection: { ProjectionType: ALL }
+      TimeToLiveSpecification: { AttributeName: ttl, Enabled: true }
+
+  QuizApi:
+    Type: AWS::ApiGatewayV2::Api
+    Properties:
+      Name: bible-quiz-ws
+      ProtocolType: WEBSOCKET
+      RouteSelectionExpression: $request.body.action
+
+  QuizFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: .
+      Handler: handler.lambda_handler
+      Runtime: python3.12
+      Timeout: 10
+      ReservedConcurrentExecutions: 25
+      Environment:
+        Variables:
+          ROOMS_TABLE: !Ref RoomsTable
+          CONNS_TABLE: !Ref ConnectionsTable
+          QUESTION_SECONDS: !Ref QuestionSeconds
+      Policies:
+        - DynamoDBCrudPolicy: { TableName: !Ref RoomsTable }
+        - DynamoDBCrudPolicy: { TableName: !Ref ConnectionsTable }
+        - Statement:
+            - Effect: Allow
+              Action: dynamodb:Query
+              Resource: !Sub "${ConnectionsTable.Arn}/index/byRoom"
+            - Effect: Allow
+              Action: execute-api:ManageConnections
+              Resource: !Sub "arn:aws:execute-api:${AWS::Region}:${AWS::AccountId}:${QuizApi}/*"
+
+  QuizIntegration:
+    Type: AWS::ApiGatewayV2::Integration
+    Properties:
+      ApiId: !Ref QuizApi
+      IntegrationType: AWS_PROXY
+      IntegrationUri: !Sub "arn:aws:apigateway:${AWS::Region}:lambda:path/2015-03-31/functions/${QuizFunction.Arn}/invocations"
+
+  ConnectRoute:
+    Type: AWS::ApiGatewayV2::Route
+    Properties: { ApiId: !Ref QuizApi, RouteKey: $connect, Target: !Sub "integrations/${QuizIntegration}" }
+  DisconnectRoute:
+    Type: AWS::ApiGatewayV2::Route
+    Properties: { ApiId: !Ref QuizApi, RouteKey: $disconnect, Target: !Sub "integrations/${QuizIntegration}" }
+  JoinRoute:
+    Type: AWS::ApiGatewayV2::Route
+    Properties: { ApiId: !Ref QuizApi, RouteKey: joinRoom, Target: !Sub "integrations/${QuizIntegration}" }
+  StartRoute:
+    Type: AWS::ApiGatewayV2::Route
+    Properties: { ApiId: !Ref QuizApi, RouteKey: startQuestion, Target: !Sub "integrations/${QuizIntegration}" }
+  BuzzRoute:
+    Type: AWS::ApiGatewayV2::Route
+    Properties: { ApiId: !Ref QuizApi, RouteKey: buzz, Target: !Sub "integrations/${QuizIntegration}" }
+  JudgeRoute:
+    Type: AWS::ApiGatewayV2::Route
+    Properties: { ApiId: !Ref QuizApi, RouteKey: judge, Target: !Sub "integrations/${QuizIntegration}" }
+  CloseRoute:
+    Type: AWS::ApiGatewayV2::Route
+    Properties: { ApiId: !Ref QuizApi, RouteKey: closeQuestion, Target: !Sub "integrations/${QuizIntegration}" }
+
+  QuizDeployment:
+    Type: AWS::ApiGatewayV2::Deployment
+    DependsOn: [ConnectRoute, DisconnectRoute, JoinRoute, StartRoute, BuzzRoute, JudgeRoute, CloseRoute]
+    Properties: { ApiId: !Ref QuizApi }
+
+  QuizStage:
+    Type: AWS::ApiGatewayV2::Stage
+    Properties:
+      ApiId: !Ref QuizApi
+      StageName: !Ref StageName
+      DeploymentId: !Ref QuizDeployment
+
+  InvokePermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      Action: lambda:InvokeFunction
+      FunctionName: !Ref QuizFunction
+      Principal: apigateway.amazonaws.com
+      SourceArn: !Sub "arn:aws:execute-api:${AWS::Region}:${AWS::AccountId}:${QuizApi}/*"
+
+Outputs:
+  WebSocketUrl:
+    Description: Use this URL in the web app
+    Value: !Sub "wss://${QuizApi}.execute-api.${AWS::Region}.amazonaws.com/${StageName}"

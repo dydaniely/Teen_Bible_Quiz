@@ -1,0 +1,14 @@
+[
+  {"ch": 6,  "type": "10 Point", "points": 10, "q": "How many loaves and fish did Jesus use to feed the 5,000?", "a": "Five loaves and two fish"},
+  {"ch": 6,  "type": "10 Point", "points": 10, "q": "Who did Herod have beheaded after his birthday banquet?", "a": "John the Baptist"},
+  {"ch": 7,  "type": "Application", "points": 10, "q": "What does the word \"Ephphatha\" mean?", "a": "Be opened"},
+  {"ch": 7,  "type": "Application", "points": 10, "q": "What is \"Corban\"?", "a": "A gift devoted to God"},
+  {"ch": 8,  "type": "10 Point", "points": 10, "q": "After feeding the 4,000, how many baskets of leftovers were collected?", "a": "Seven"},
+  {"ch": 8,  "type": "10 Point", "points": 10, "q": "Who did Peter say Jesus was?", "a": "The Christ"},
+  {"ch": 10, "type": "10 Point", "points": 10, "q": "What was the name of the blind beggar healed near Jericho?", "a": "Bartimaeus"},
+  {"ch": 10, "type": "10 Point", "points": 10, "q": "Which two disciples asked to sit at Jesus' right and left in his glory?", "a": "James and John"},
+  {"ch": 11, "type": "10 Point", "points": 10, "q": "What did Jesus curse because it had no fruit?", "a": "A fig tree"},
+  {"ch": 11, "type": "Application", "points": 10, "q": "What did Jesus say the temple should be called, instead of a den of robbers?", "a": "A house of prayer for all nations"},
+  {"ch": 12, "type": "10 Point", "points": 10, "q": "What did the poor widow put into the temple offering?", "a": "Two small copper coins"},
+  {"ch": 12, "type": "Application", "points": 10, "q": "What are the two greatest commandments?", "a": "Love the Lord your God with all your heart; love your neighbor as yourself"}
+]
